@@ -1,6 +1,12 @@
 package com.lifeos.feature.habits
 
+import android.Manifest
 import android.app.TimePickerDialog
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -55,6 +61,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -67,6 +75,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -89,13 +98,28 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 fun HabitsRoute(viewModel: HabitsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     var editorHabit by remember { mutableStateOf<Habit?>(null) }
     var editorVisible by rememberSaveable { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<Habit?>(null) }
+    var pendingHabitSave by remember { mutableStateOf<Pair<Habit?, HabitEditorInput>?>(null) }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val pending = pendingHabitSave
+        pendingHabitSave = null
+        if (pending != null) {
+            viewModel.saveHabit(pending.first, pending.second)
+            if (!granted) coroutineScope.launch {
+                snackbarHostState.showSnackbar("Habit saved. Allow notifications for LifeOS to receive its scheduled reminder.")
+            }
+        }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.habitSaved.collect {
@@ -106,6 +130,7 @@ fun HabitsRoute(viewModel: HabitsViewModel = hiltViewModel()) {
 
     HabitsScreen(
         state = state,
+        snackbarHostState = snackbarHostState,
         onAdd = { editorHabit = null; editorVisible = true },
         onEdit = { editorHabit = it; editorVisible = true },
         onDelete = { pendingDelete = it },
@@ -119,7 +144,15 @@ fun HabitsRoute(viewModel: HabitsViewModel = hiltViewModel()) {
 
     if (editorVisible) {
         HabitEditorSheet(editorHabit, state.isSaving, state.errorMessage, onDismiss = { editorVisible = false }) { habit, input ->
-            viewModel.saveHabit(habit, input)
+            val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                input.preferredReminderTime != null &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            if (needsPermission) {
+                pendingHabitSave = habit to input
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                viewModel.saveHabit(habit, input)
+            }
         }
     }
     pendingDelete?.let { habit ->
@@ -140,6 +173,7 @@ fun HabitsRoute(viewModel: HabitsViewModel = hiltViewModel()) {
 @Composable
 private fun HabitsScreen(
     state: HabitsUiState,
+    snackbarHostState: SnackbarHostState,
     onAdd: () -> Unit,
     onEdit: (Habit) -> Unit,
     onDelete: (Habit) -> Unit,
@@ -151,6 +185,7 @@ private fun HabitsScreen(
     onRetry: () -> Unit,
 ) {
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = { FloatingActionButton(onClick = onAdd) { Icon(Icons.Rounded.Add, "Create habit") } },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
@@ -542,7 +577,7 @@ private fun HabitEditorSheet(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Preferred reminder", style = MaterialTheme.typography.titleSmall)
+                    Text("Reminder notification", style = MaterialTheme.typography.titleSmall)
                     Text(reminderTime?.let(::formatHabitTime) ?: "No reminder time set", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (reminderTime != null) TextButton(onClick = { reminderTime = null }) { Text("Clear") }
@@ -550,6 +585,9 @@ private fun HabitEditorSheet(
                     val initial = reminderTime ?: LocalTime.of(9, 0)
                     TimePickerDialog(context, { _, hour, minute -> reminderTime = LocalTime.of(hour, minute) }, initial.hour, initial.minute, android.text.format.DateFormat.is24HourFormat(context)).show()
                 }) { Text(if (reminderTime == null) "Set time" else "Change") }
+            }
+            if (reminderTime != null) {
+                Text("LifeOS will notify you on this habit's scheduled days. Android may delay alerts when precise alarms are unavailable.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (errorMessage != null) Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             Button(

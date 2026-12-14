@@ -2,6 +2,7 @@ package com.lifeos.feature.habits
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.lifeos.core.reminders.HabitReminderAlarmScheduler
 import com.lifeos.domain.habit.HabitRate
 import com.lifeos.domain.habit.HabitStreak
 import com.lifeos.domain.habit.calculateHabitRate
@@ -77,6 +78,7 @@ private data class HabitFeed(val habits: List<Habit>, val completions: List<Habi
 class HabitsViewModel @Inject constructor(
     private val repository: HabitRepository,
     private val clock: Clock,
+    private val reminderScheduler: HabitReminderAlarmScheduler,
 ) : ViewModel() {
     private val isSaving = MutableStateFlow(false)
     private val operationError = MutableStateFlow<String?>(null)
@@ -118,7 +120,17 @@ class HabitsViewModel @Inject constructor(
             isSaving.value = true
             operationError.value = null
             try {
-                if (existing == null) repository.insertHabit(habit) else repository.updateHabit(habit)
+                val savedHabit = if (existing == null) {
+                    habit.copy(id = repository.insertHabit(habit))
+                } else {
+                    repository.updateHabit(habit)
+                    habit
+                }
+                try {
+                    syncReminder(savedHabit)
+                } catch (error: Exception) {
+                    operationError.value = "Habit saved, but its reminder couldn't be scheduled. Try editing it again."
+                }
                 savedEvents.send(Unit)
             }
             catch (cancelled: CancellationException) { throw cancelled }
@@ -128,10 +140,13 @@ class HabitsViewModel @Inject constructor(
     }
 
     fun setActive(habit: Habit, active: Boolean) = launchOperation {
-        repository.updateHabit(habit.copy(isActive = active))
+        val updated = habit.copy(isActive = active)
+        if (repository.updateHabit(updated)) syncReminder(updated)
     }
 
-    fun deleteHabit(id: Long) = launchOperation { repository.deleteHabit(id) }
+    fun deleteHabit(id: Long) = launchOperation {
+        if (repository.deleteHabit(id)) reminderScheduler.cancel(id)
+    }
 
     fun setCompleted(habitId: Long, completed: Boolean) = launchOperation {
         repository.setCompletion(habitId, LocalDate.now(clock), completed)
@@ -141,6 +156,11 @@ class HabitsViewModel @Inject constructor(
     fun changeHistoryMonth(month: LocalDate) { historyMonth.value = month.withDayOfMonth(1) }
     fun dismissError() { operationError.value = null }
     fun retry() { operationError.value = null; retrySignal.value += 1 }
+
+    private fun syncReminder(habit: Habit) {
+        if (habit.isActive && habit.preferredReminderTime != null) reminderScheduler.schedule(habit)
+        else reminderScheduler.cancel(habit.id)
+    }
 
     private fun launchOperation(block: suspend () -> Any?) = viewModelScope.launch {
         operationError.value = null

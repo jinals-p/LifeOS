@@ -120,4 +120,5 @@ object ReminderDeliveryGate {
 @InstallIn(SingletonComponent::class)
 interface ReminderStartupEntryPoint {
     fun reminderScheduler(): ReminderAlarmScheduler
+    fun habitReminderAlarmScheduler(): HabitReminderAlarmScheduler
 }

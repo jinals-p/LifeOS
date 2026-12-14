@@ -10,7 +10,7 @@ Room (`lifeos_database`) is the primary and only source of user data. Entities a
 
 ## Notifications
 
-Reminders are stored locally and scheduled with AlarmManager. The app uses exact alarms when the user has granted special exact-alarm access; otherwise it falls back to `setAndAllowWhileIdle` and explains that delivery may be delayed. Exact-alarm access is optional and is never requested automatically; the user can open the system access page from the calendar reminders section. Android 13+ notification permission is requested in response to adding or enabling a reminder. A boot/package replacement receiver restores future enabled alarms, while stable PendingIntent and notification IDs plus persisted delivery markers prevent duplicate alerts.
+One-time reminders are stored in Room and scheduled with AlarmManager. Habit reminder times are stored on the habit and scheduled as recurring local alarms according to its active weekday schedule; they do not create duplicate reminder rows. The app uses exact alarms when Android grants special exact-alarm access; otherwise it falls back to `setAndAllowWhileIdle`, so delivery can be delayed. Exact-alarm access is optional and is never requested automatically. Android 13+ notification permission is requested when a user saves a habit reminder time or adds/enables a one-time reminder. Boot/package replacement restores enabled reminders and active habit alarms. Stable PendingIntent and notification IDs plus per-day delivery markers prevent duplicate habit alerts.
 
 ## Current phase
 

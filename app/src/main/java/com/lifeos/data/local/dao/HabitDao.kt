@@ -21,6 +21,9 @@ interface HabitDao {
     @Query("SELECT * FROM habits WHERE id = :habitId LIMIT 1")
     suspend fun getHabitById(habitId: Long): HabitEntity?
 
+    @Query("SELECT * FROM habits WHERE isActive = 1 AND preferredReminderTime IS NOT NULL")
+    suspend fun getActiveHabitsWithReminders(): List<HabitEntity>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertHabit(habit: HabitEntity): Long
 

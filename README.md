@@ -56,7 +56,7 @@ Feature ViewModels expose immutable `StateFlow` UI state, and Composables render
 ## Implemented features
 
 - Room-backed task creation, editing, deletion, completion, filtering, search, and dashboard progress.
-- Room-backed habit creation, editing, deletion, pause/resume, weekday schedules, optional preferred reminder time, completion history, weekly/monthly analytics, streaks, and a monthly history calendar.
+- Room-backed habit creation, editing, deletion, pause/resume, weekday schedules, recurring local reminder notifications, completion history, weekly/monthly analytics, streaks, and a monthly history calendar.
 - Monthly calendar with task/event agenda, event CRUD, and task completion/navigation.
 - Locally stored reminders scheduled with AlarmManager, notification channels, permission handling, and reboot rescheduling.
 - Five-section bottom navigation and light/dark Material 3 themes.

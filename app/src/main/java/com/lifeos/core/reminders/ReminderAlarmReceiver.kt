@@ -103,12 +103,22 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
 @AndroidEntryPoint
 class ReminderBootReceiver : BroadcastReceiver() {
     @Inject lateinit var scheduler: ReminderAlarmScheduler
+    @Inject lateinit var habitScheduler: HabitReminderAlarmScheduler
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        if (intent.action !in setOf(
+                Intent.ACTION_BOOT_COMPLETED,
+                Intent.ACTION_MY_PACKAGE_REPLACED,
+                Intent.ACTION_TIMEZONE_CHANGED,
+                Intent.ACTION_TIME_CHANGED,
+            )
+        ) return
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try { scheduler.rescheduleEnabledReminders() }
+            try {
+                scheduler.rescheduleEnabledReminders()
+                habitScheduler.rescheduleActiveHabits()
+            }
             finally { pendingResult.finish() }
         }
     }

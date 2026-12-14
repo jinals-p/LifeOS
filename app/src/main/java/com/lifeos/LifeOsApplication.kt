@@ -14,7 +14,11 @@ import kotlinx.coroutines.launch
 class LifeOsApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        val scheduler = EntryPointAccessors.fromApplication(this, ReminderStartupEntryPoint::class.java).reminderScheduler()
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { scheduler.rescheduleEnabledReminders() }
+        val entryPoint = EntryPointAccessors.fromApplication(this, ReminderStartupEntryPoint::class.java)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        scope.launch {
+            entryPoint.reminderScheduler().rescheduleEnabledReminders()
+            entryPoint.habitReminderAlarmScheduler().rescheduleActiveHabits()
+        }
     }
 }
