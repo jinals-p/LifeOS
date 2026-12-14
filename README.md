@@ -97,7 +97,6 @@ No emulator/device was available during this build session, so there are no veri
 - Run the Compose navigation and Room instrumentation suites on supported Android versions.
 - Capture screenshots in both light and dark themes.
 - Add recurring task intervals and reminder recurrence rules.
-- Persist the appearance preference across process restarts.
 
 ## License
 
@@ -106,4 +105,3 @@ This project is released under the [MIT License](LICENSE).
 ## Privacy
 
 LifeOS is designed for local use. Do not add credentials or private configuration to this repository. `local.properties`, signing keys, and common secret configuration files are ignored by Git.
-
